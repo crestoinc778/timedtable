@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="midnight">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Timetable</title>
+<style>
+  /* ============ THEME VARIABLES ============ */
+  :root, [data-theme="midnight"]{
+    --bg:#0a0b0f;
+    --surface:#14151c;
+    --surface2:#1b1c26;
+    --header:#101119;
+    --text:#eef0f6;
+    --muted:#8a8fa3;
+    --accent:#7c5cff;
+    --accent2:#3ddcc7;
+    --border:#262838;
+    --danger:#ff5c7a;
+    --success:#3ddcc7;
+    --cell-hover:#1f2130;
+    --now-glow:rgba(124,92,255,0.35);
+  }
+  [data-theme="slate"]{
+    --bg:#0f1216;
+    --surface:#181c22;
+    --surface2:#1f242b;
+    --header:#12151a;
+    --text:#e6e9ee;
+    --muted:#8b95a1;
+    --accent:#5b8def;
+    --accent2:#7ce0c3;
+    --border:#2a2f37;
+    --danger:#ef6f7a;
+    --success:#7ce0c3;
+    --cell-hover:#232830;
+    --now-glow:rgba(91,141,239,0.32);
+  }
+  [data-theme="aurora"]{
+    --bg:#081311;
+    --surface:#0f201c;
+    --surface2:#132923;
+    --header:#0a1815;
+    --text:#e9fbf4;
+    --muted:#84b3a4;
+    --accent:#22d3a5;
+    --accent2:#8ef0d1;
+    --border:#1c3a32;
+    --danger:#ff7a86;
+    --success:#22d3a5;
+    --cell-hover:#163028;
+    --now-glow:rgba(34,211,165,0.3);
+  }
+  [data-theme="sunset"]{
+    --bg:#160d0a;
+    --surface:#221310;
+    --surface2:#2b1815;
+    --header:#1a0f0c;
+    --text:#fbeee7;
+    --muted:#c79a8a;
+    --accent:#ff8a4c;
+    --accent2:#ffcf6b;
+    --border:#3a2019;
+    --danger:#ff5c6c;
+    --success:#ffcf6b;
+    --cell-hover:#331b16;
+    --now-glow:rgba(255,138,76,0.32);
+  }
+  [data-theme="daylight"]{
+    --bg:#f4f5f8;
+    --surface:#ffffff;
+    --surface2:#f0f1f5;
+    --header:#ffffff;
+    --text:#1b1d24;
+    --muted:#6b7080;
+    --accent:#6c4bff;
+    --accent2:#12a892;
+    --border:#e2e4ec;
+    --danger:#e0455e;
+    --success:#12a892;
+    --cell-hover:#eceefc;
+    --now-glow:rgba(108,75,255,0.18);
+  }
+
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    transition:background .3s, color .3s;
+    padding-bottom:60px;
+  }
+
+  header.topbar{
+    background:var(--header);
+    border-bottom:1px solid var(--border);
+    padding:16px 24px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:12px;
+    position:sticky;
+    top:0;
+    z-index:20;
+  }
+  .brand{ display:flex; align-items:center; gap:10px; }
+  .brand .dot{
+    width:10px;height:10px;border-radius:50%;
+    background:var(--accent);
+    box-shadow:0 0 12px var(--accent);
+  }
+  .brand h1{ font-size:18px; margin:0; letter-spacing:0.3px; }
+  .brand .status-pill{
+    font-size:11px;
+    padding:3px 9px;
+    border-radius:20px;
+    border:1px solid var(--border);
+    color:var(--muted);
+  }
+  .brand .status-pill.admin{
+    color:var(--accent2);
+    border-color:var(--accent2);
+  }
+
+  .toolbar{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .toolbar select, .toolbar button{
+    background:var(--surface);
+    color:var(--text);
+    border:1px solid var(--border);
+    padding:9px 12px;
+    border-radius:9px;
+    font-size:13px;
+    cursor:pointer;
+    transition:border-color .15s, transform .1s;
+  }
+  .toolbar button:hover, .toolbar select:hover{ border-color:var(--accent); }
+  .toolbar button:active{ transform:scale(0.97); }
+  .toolbar button.primary{
+    background:linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 60%, black));
+    color:#fff;
+    border:none;
+    font-weight:600;
+  }
+  .toolbar .icon-btn{ display:flex; align-items:center; gap:6px; }
+
+  main{ max-width:1200px; margin:28px auto; padding:0 20px; }
+
+  .updated-line{
+    font-size:12px;
+    color:var(--muted);
+    margin-bottom:14px;
+    display:flex;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:8px;
+  }
+
+  .table-wrap{
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:16px;
+    overflow-x:auto;
+    box-shadow:0 20px 50px rgba(0,0,0,0.25);
+  }
+  table.timetable{
+    width:100%;
+    border-collapse:collapse;
+    min-width:760px;
+  }
+  table.timetable th, table.timetable td{
+    border:1px solid var(--border);
+    padding:0;
+    text-align:left;
+    vertical-align:top;
+  }
+  table.timetable thead th{
+    background:var(--surface2);
+    padding:12px 14px;
+    font-size:13px;
+    text-transform:uppercase;
+    letter-spacing:0.5px;
+    color:var(--muted);
+    position:sticky;
+    top:65px;
+    z-index:5;
+  }
+  table.timetable thead th.day-current{
+    color:var(--accent2);
+  }
+  .period-col{
+    width:130px;
+    padding:12px 14px !important;
+    background:var(--surface2);
+  }
+  .period-label{ font-weight:600; font-size:13px; }
+  .period-time{ font-size:11px; color:var(--muted); margin-top:2px; }
+  .period-manage-btns{ display:flex; gap:6px; margin-top:8px; }
+  .period-manage-btns button{
+    background:none; border:1px solid var(--border); color:var(--muted);
+    font-size:10px; border-radius:6px; padding:3px 6px; cursor:pointer;
+  }
+  .period-manage-btns button:hover{ border-color:var(--accent); color:var(--accent); }
+
+  .cell{
+    min-height:70px;
+    padding:10px 12px;
+    cursor:default;
+    position:relative;
+    transition:background .15s;
+  }
+  .cell.editable{ cursor:pointer; }
+  .cell.editable:hover{ background:var(--cell-hover); }
+  .cell.now{
+    box-shadow:inset 0 0 0 2px var(--accent);
+    background:var(--now-glow);
+  }
+  .cell .subject{ font-weight:600; font-size:14px; }
+  .cell .teacher, .cell .room{ font-size:12px; color:var(--muted); margin-top:2px; }
+  .cell .empty-hint{ font-size:12px; color:var(--muted); font-style:italic; }
+  .cell .edit-flag{
+    position:absolute; top:6px; right:8px;
+    font-size:10px; color:var(--accent);
+    opacity:0; transition:opacity .15s;
+  }
+  .cell.editable:hover .edit-flag{ opacity:1; }
+  .cell .color-bar{
+    position:absolute; left:0; top:0; bottom:0; width:4px;
+  }
+
+  /* Modal */
+  .overlay{
+    position:fixed; inset:0; background:rgba(0,0,0,0.55);
+    display:none; align-items:center; justify-content:center;
+    z-index:100; padding:20px;
+  }
+  .overlay.show{ display:flex; }
+  .modal{
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:16px; padding:26px; width:100%; max-width:420px;
+    box-shadow:0 20px 60px rgba(0,0,0,0.5);
+  }
+  .modal h2{ margin:0 0 16px; font-size:17px; }
+  .modal label{
+    display:block; font-size:11px; text-transform:uppercase; color:var(--muted);
+    margin-bottom:5px; margin-top:14px; letter-spacing:0.5px;
+  }
+  .modal label:first-of-type{ margin-top:0; }
+  .modal input, .modal textarea, .modal select{
+    width:100%; padding:10px 12px; background:var(--bg);
+    border:1px solid var(--border); border-radius:9px; color:var(--text);
+    font-size:14px; font-family:inherit; outline:none;
+  }
+  .modal input:focus, .modal textarea:focus{ border-color:var(--accent); }
+  .swatches{ display:flex; gap:8px; margin-top:6px; }
+  .swatch{
+    width:26px; height:26px; border-radius:50%; cursor:pointer;
+    border:2px solid transparent;
+  }
+  .swatch.selected{ border-color:var(--text); }
+  .modal-actions{ display:flex; gap:10px; margin-top:22px; }
+  .modal-actions button{
+    flex:1; padding:11px; border-radius:9px; border:1px solid var(--border);
+    background:var(--surface2); color:var(--text); cursor:pointer; font-size:13px;
+  }
+  .modal-actions button.save{
+    background:linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 60%, black));
+    color:#fff; border:none; font-weight:600;
+  }
+  .modal-actions button.delete{ color:var(--danger); border-color:var(--danger); }
+  .modal-close{
+    position:absolute; top:16px; right:18px; background:none; border:none;
+    color:var(--muted); font-size:20px; cursor:pointer;
+  }
+  .modal{ position:relative; }
+
+  /* Notification consent modal */
+  .consent-text{ font-size:13px; color:var(--muted); line-height:1.6; margin:0 0 10px; }
+  .consent-text strong{ color:var(--text); }
+
+  /* Period manager panel */
+  .admin-panel{
+    background:var(--surface); border:1px solid var(--border); border-radius:16px;
+    padding:20px; margin-top:20px; display:none;
+  }
+  .admin-panel.show{ display:block; }
+  .admin-panel h3{ margin:0 0 14px; font-size:15px; }
+  .period-row{
+    display:flex; gap:8px; align-items:center; margin-bottom:8px; flex-wrap:wrap;
+  }
+  .period-row input{
+    background:var(--bg); border:1px solid var(--border); color:var(--text);
+    border-radius:7px; padding:7px 9px; font-size:12px;
+  }
+  .period-row input.label-input{ width:130px; }
+  .period-row input.time-input{ width:90px; }
+  .period-row button{
+    background:none; border:1px solid var(--danger); color:var(--danger);
+    border-radius:7px; padding:6px 10px; font-size:11px; cursor:pointer;
+  }
+  .add-period-btn{
+    margin-top:6px; background:var(--surface2); border:1px dashed var(--border);
+    color:var(--muted); padding:9px 14px; border-radius:9px; cursor:pointer; font-size:12px;
+  }
+
+  footer.notice{
+    max-width:1200px; margin:20px auto 0; padding:0 20px;
+    font-size:11px; color:var(--muted); line-height:1.6;
+  }
+
+  @media print{
+    header.topbar, .admin-panel, footer.notice, .updated-line{ display:none !important; }
+    body{ padding:0; background:#fff; color:#000; }
+    .table-wrap{ box-shadow:none; border:1px solid #999; }
+    table.timetable thead th{ background:#eee; color:#000; position:static; }
+    .period-col{ background:#f4f4f4; }
+    .cell .edit-flag, .period-manage-btns{ display:none !important; }
+    main{ margin:0; max-width:100%; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="dot"></span>
+    <h1>Timetable</h1>
+    <span class="status-pill" id="authPill">Viewing</span>
+  </div>
+  <div class="toolbar">
+    <select id="themeSelect" title="Theme">
+      <option value="midnight">Midnight</option>
+      <option value="slate">Slate</option>
+      <option value="aurora">Aurora</option>
+      <option value="sunset">Sunset</option>
+      <option value="daylight">Daylight</option>
+    </select>
+    <button id="notifBtn" class="icon-btn">🔔 Notifications</button>
+    <button id="printBtn" class="icon-btn">🖨️ Print</button>
+    <button id="adminLink" class="icon-btn">🔐 Admin</button>
+    <button id="logoutBtn" class="icon-btn" style="display:none;">Log out</button>
+  </div>
+</header>
+
+<main>
+  <div class="updated-line">
+    <span id="lastUpdated">Last updated: —</span>
+    <span id="nextLessonLine">Next lesson: —</span>
+  </div>
+
+  <div class="table-wrap">
+    <table class="timetable" id="timetable">
+      <thead>
+        <tr id="headRow"><th class="period-col">Period / Time</th></tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+
+  <div class="admin-panel" id="adminPanel">
+    <h3>Manage Periods</h3>
+    <div id="periodRows"></div>
+    <button class="add-period-btn" id="addPeriodBtn">+ Add period</button>
+  </div>
+</main>
+
+<footer class="notice">
+  Data is stored only in this browser (localStorage) — nothing is sent to a server.
+  For editing rights to reliably share between this page and the admin login page across
+  all browsers, serve both files from the same local/static web server rather than opening
+  them directly from disk. Notifications only fire while this browser is open (this tab,
+  another tab, or minimized) — a fully closed browser cannot receive them, since that would
+  require a server-side push service which this static app does not use.
+</footer>
+
+<!-- Cell edit modal -->
+<div class="overlay" id="cellOverlay">
+  <div class="modal">
+    <button class="modal-close" id="cellModalClose">×</button>
+    <h2 id="cellModalTitle">Edit Lesson</h2>
+    <label>Subject</label>
+    <input type="text" id="fieldSubject" placeholder="e.g. Mathematics">
+    <label>Teacher</label>
+    <input type="text" id="fieldTeacher" placeholder="e.g. Mr. Alvarez">
+    <label>Room</label>
+    <input type="text" id="fieldRoom" placeholder="e.g. Room 204">
+    <label>Color tag</label>
+    <div class="swatches" id="swatches"></div>
+    <div class="modal-actions">
+      <button class="delete" id="cellDeleteBtn">Clear</button>
+      <button class="save" id="cellSaveBtn">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Notification consent modal -->
+<div class="overlay" id="notifOverlay">
+  <div class="modal">
+    <button class="modal-close" id="notifModalClose">×</button>
+    <h2>Enable Notifications</h2>
+    <p class="consent-text">
+      This will ask your browser for permission to show notifications. If you allow it,
+      this app will notify you about:
+    </p>
+    <p class="consent-text">
+      • <strong>Upcoming lessons</strong> — a heads-up shortly before each period starts<br>
+      • <strong>Timetable changes</strong> — when the schedule is edited
+    </p>
+    <p class="consent-text">
+      <strong>Important:</strong> notifications only work while your browser is open
+      (this tab, another tab, or minimized in the background). They cannot be delivered
+      if the browser is fully closed — that would require a server-side push service,
+      which this offline, static app does not use.
+    </p>
+    <label>Remind me before each lesson</label>
+    <select id="notifMinutes">
+      <option value="5">5 minutes before</option>
+      <option value="10" selected>10 minutes before</option>
+      <option value="15">15 minutes before</option>
+      <option value="30">30 minutes before</option>
+    </select>
+    <div class="modal-actions">
+      <button id="notifDecline">Not now</button>
+      <button class="save" id="notifAccept">Allow Notifications</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ============ STORAGE KEYS ============
+  const AUTH_KEY = "tt_auth";
+  const DATA_KEY = "tt_data";
+  const THEME_KEY = "tt_theme";
+  const NOTIF_KEY = "tt_notif";
+  const SEEN_VERSION_KEY = "tt_seen_version";
+
+  const COLORS = ["#7c5cff","#3ddcc7","#ff8a4c","#ff5c7a","#5b8def","#ffcf6b","#22d3a5"];
+
+  // ============ DEFAULT DATA ============
+  function defaultData(){
+    return {
+      version: 1,
+      days: ["Monday","Tuesday","Wednesday","Thursday","Friday"],
+      periods: [
+        {id:"p1", label:"Period 1", start:"08:00", end:"08:45"},
+        {id:"p2", label:"Period 2", start:"08:50", end:"09:35"},
+        {id:"p3", label:"Period 3", start:"09:40", end:"10:25"},
+        {id:"p4", label:"Period 4", start:"10:45", end:"11:30"},
+        {id:"p5", label:"Period 5", start:"11:35", end:"12:20"},
+        {id:"p6", label:"Period 6", start:"13:10", end:"13:55"},
+        {id:"p7", label:"Period 7", start:"14:00", end:"14:45"},
+        {id:"p8", label:"Period 8", start:"14:50", end:"15:35"}
+      ],
+      cells: {},
+      updatedAt: Date.now()
+    };
+  }
+
+  function loadData(){
+    try{
+      const raw = localStorage.getItem(DATA_KEY);
+      if(!raw) return defaultData();
+      const parsed = JSON.parse(raw);
+      if(!parsed.periods || !parsed.days) return defaultData();
+      return parsed;
+    }catch(e){ return defaultData(); }
+  }
+
+  function saveData(data){
+    data.version = (data.version || 0) + 1;
+    data.updatedAt = Date.now();
+    localStorage.setItem(DATA_KEY, JSON.stringify(data));
+    renderUpdatedLine();
+    maybeNotifyUpdate(data);
+  }
+
+  let data = loadData();
+
+  // ============ AUTH ============
+  function getAuth(){
+    try{
+      const raw = localStorage.getItem(AUTH_KEY);
+      if(!raw) return null;
+      const parsed = JSON.parse(raw);
+      if(!parsed.expires || Date.now() > parsed.expires) return null;
+      return parsed;
+    }catch(e){ return null; }
+  }
+
+  function isAdmin(){ return !!getAuth(); }
+
+  function refreshAuthUI(){
+    const admin = isAdmin();
+    const pill = document.getElementById('authPill');
+    const adminLink = document.getElementById('adminLink');
+    const logoutBtn = document.getElementById('logoutBtn');
+    if(admin){
+      pill.textContent = "Admin (editing enabled)";
+      pill.classList.add('admin');
+      adminLink.style.display = 'none';
+      logoutBtn.style.display = 'inline-block';
+      document.getElementById('adminPanel').classList.add('show');
+    } else {
+      pill.textContent = "Viewing";
+      pill.classList.remove('admin');
+      adminLink.style.display = 'inline-block';
+      logoutBtn.style.display = 'none';
+      document.getElementById('adminPanel').classList.remove('show');
+    }
+  }
+
+  document.getElementById('adminLink').addEventListener('click', function(){
+    window.location.href = './319j39kdefh3bnf3dmfr49uhg58jfkd.html';
+  });
+  document.getElementById('logoutBtn').addEventListener('click', function(){
+    localStorage.removeItem(AUTH_KEY);
+    refreshAuthUI();
+    renderTable();
+  });
+
+  // ============ THEME ============
+  const themeSelect = document.getElementById('themeSelect');
+  function applyTheme(name){
+    document.documentElement.setAttribute('data-theme', name);
+    localStorage.setItem(THEME_KEY, name);
+    themeSelect.value = name;
+  }
+  themeSelect.addEventListener('change', function(){
+    applyTheme(this.value);
+  });
+  applyTheme(localStorage.getItem(THEME_KEY) || 'midnight');
+
+  // ============ PRINT ============
+  document.getElementById('printBtn').addEventListener('click', function(){
+    window.print();
+  });
+
+  // ============ RENDER TABLE ============
+  function cellKey(day, periodId){ return day + "|" + periodId; }
+
+  function currentDayPeriod(){
+    const now = new Date();
+    const dayName = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][now.getDay()];
+    const nowMinutes = now.getHours()*60 + now.getMinutes();
+    for(const p of data.periods){
+      const [sh, sm] = p.start.split(':').map(Number);
+      const [eh, em] = p.end.split(':').map(Number);
+      const startM = sh*60+sm, endM = eh*60+em;
+      if(nowMinutes >= startM && nowMinutes < endM){
+        return {day: dayName, periodId: p.id};
+      }
+    }
+    return {day: dayName, periodId: null};
+  }
+
+  function renderTable(){
+    const admin = isAdmin();
+    const headRow = document.getElementById('headRow');
+    const tableBody = document.getElementById('tableBody');
+    const {day: todayName} = currentDayPeriod();
+
+    headRow.innerHTML = '<th class="period-col">Period / Time</th>' +
+      data.days.map(d => `<th class="${d===todayName ? 'day-current' : ''}">${d}</th>`).join('');
+
+    const {day: curDay, periodId: curPeriod} = currentDayPeriod();
+
+    tableBody.innerHTML = data.periods.map(p => {
+      const rowCells = data.days.map(d => {
+        const key = cellKey(d, p.id);
+        const cell = data.cells[key];
+        const isNow = (d === curDay && p.id === curPeriod);
+        const color = cell && cell.color ? cell.color : null;
+        const inner = cell && cell.subject
+          ? `<div class="subject">${escapeHtml(cell.subject)}</div>` +
+            (cell.teacher ? `<div class="teacher">👤 ${escapeHtml(cell.teacher)}</div>` : '') +
+            (cell.room ? `<div class="room">📍 ${escapeHtml(cell.room)}</div>` : '')
+          : `<div class="empty-hint">${admin ? 'Click to add' : '—'}</div>`;
+        return `<td class="cell ${admin ? 'editable' : ''} ${isNow ? 'now' : ''}" data-day="${d}" data-period="${p.id}">
+            ${color ? `<div class="color-bar" style="background:${color}"></div>` : ''}
+            ${admin ? '<span class="edit-flag">✎ edit</span>' : ''}
+            ${inner}
+          </td>`;
+      }).join('');
+      return `<tr>
+          <td class="period-col">
+            <div class="period-label">${escapeHtml(p.label)}</div>
+            <div class="period-time">${p.start} – ${p.end}</div>
+          </td>
+          ${rowCells}
+        </tr>`;
+    }).join('');
+
+    // attach handlers
+    if(admin){
+      tableBody.querySelectorAll('.cell.editable').forEach(td => {
+        td.addEventListener('click', function(){
+          openCellModal(td.dataset.day, td.dataset.period);
+        });
+      });
+    }
+
+    renderPeriodManager();
+    renderNextLesson();
+  }
+
+  function escapeHtml(str){
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function renderUpdatedLine(){
+    const d = new Date(data.updatedAt);
+    document.getElementById('lastUpdated').textContent =
+      "Last updated: " + d.toLocaleString();
+  }
+
+  function renderNextLesson(){
+    const now = new Date();
+    const dayOrder = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+    let best = null;
+
+    for(let offset = 0; offset < 8; offset++){
+      const checkDate = new Date(now.getTime() + offset*86400000);
+      const dayName = dayOrder[checkDate.getDay()];
+      if(!data.days.includes(dayName)) continue;
+      for(const p of data.periods){
+        const [sh, sm] = p.start.split(':').map(Number);
+        const periodDate = new Date(checkDate);
+        periodDate.setHours(sh, sm, 0, 0);
+        if(periodDate.getTime() > now.getTime()){
+          const key = cellKey(dayName, p.id);
+          const cell = data.cells[key];
+          if(cell && cell.subject){
+            best = {date: periodDate, day: dayName, period: p, cell: cell};
+            break;
+          }
+        }
+      }
+      if(best) break;
+    }
+
+    const line = document.getElementById('nextLessonLine');
+    if(best){
+      const sameDay = best.date.toDateString() === now.toDateString();
+      const when = sameDay
+        ? "today at " + best.period.start
+        : best.day + " at " + best.period.start;
+      line.textContent = `Next lesson: ${best.cell.subject} (${when})`;
+    } else {
+      line.textContent = "Next lesson: none scheduled";
+    }
+  }
+
+  // ============ CELL MODAL ============
+  let activeCellKey = null;
+  const cellOverlay = document.getElementById('cellOverlay');
+  const swatchesEl = document.getElementById('swatches');
+  let selectedColor = null;
+
+  COLORS.forEach(c => {
+    const s = document.createElement('div');
+    s.className = 'swatch';
+    s.style.background = c;
+    s.dataset.color = c;
+    s.addEventListener('click', function(){
+      selectedColor = c;
+      swatchesEl.querySelectorAll('.swatch').forEach(el => el.classList.remove('selected'));
+      s.classList.add('selected');
+    });
+    swatchesEl.appendChild(s);
+  });
+
+  function openCellModal(day, periodId){
+    if(!isAdmin()) return;
+    activeCellKey = cellKey(day, periodId);
+    const cell = data.cells[activeCellKey] || {};
+    document.getElementById('cellModalTitle').textContent = `Edit — ${day}`;
+    document.getElementById('fieldSubject').value = cell.subject || '';
+    document.getElementById('fieldTeacher').value = cell.teacher || '';
+    document.getElementById('fieldRoom').value = cell.room || '';
+    selectedColor = cell.color || null;
+    swatchesEl.querySelectorAll('.swatch').forEach(el => {
+      el.classList.toggle('selected', el.dataset.color === selectedColor);
+    });
+    cellOverlay.classList.add('show');
+  }
+
+  document.getElementById('cellModalClose').addEventListener('click', () => cellOverlay.classList.remove('show'));
+  cellOverlay.addEventListener('click', (e) => { if(e.target === cellOverlay) cellOverlay.classList.remove('show'); });
+
+  document.getElementById('cellSaveBtn').addEventListener('click', function(){
+    if(!activeCellKey || !isAdmin()) return;
+    const subject = document.getElementById('fieldSubject').value.trim();
+    const teacher = document.getElementById('fieldTeacher').value.trim();
+    const room = document.getElementById('fieldRoom').value.trim();
+    if(!subject){
+      delete data.cells[activeCellKey];
+    } else {
+      data.cells[activeCellKey] = {subject, teacher, room, color: selectedColor};
+    }
+    saveData(data);
+    renderTable();
+    cellOverlay.classList.remove('show');
+  });
+
+  document.getElementById('cellDeleteBtn').addEventListener('click', function(){
+    if(!activeCellKey || !isAdmin()) return;
+    delete data.cells[activeCellKey];
+    saveData(data);
+    renderTable();
+    cellOverlay.classList.remove('show');
+  });
+
+  // ============ PERIOD MANAGER ============
+  function renderPeriodManager(){
+    const container = document.getElementById('periodRows');
+    if(!isAdmin()){ container.innerHTML = ''; return; }
+    container.innerHTML = data.periods.map(p => `
+      <div class="period-row" data-id="${p.id}">
+        <input class="label-input" type="text" value="${escapeHtml(p.label)}" data-field="label">
+        <input class="time-input" type="time" value="${p.start}" data-field="start">
+        <input class="time-input" type="time" value="${p.end}" data-field="end">
+        <button data-remove="${p.id}">Remove</button>
+      </div>
+    `).join('');
+
+    container.querySelectorAll('.period-row').forEach(row => {
+      const id = row.dataset.id;
+      row.querySelectorAll('input').forEach(input => {
+        input.addEventListener('change', function(){
+          const p = data.periods.find(x => x.id === id);
+          if(p) p[input.dataset.field] = input.value;
+          saveData(data);
+          renderTable();
+        });
+      });
+    });
+    container.querySelectorAll('[data-remove]').forEach(btn => {
+      btn.addEventListener('click', function(){
+        const id = btn.dataset.remove;
+        data.periods = data.periods.filter(p => p.id !== id);
+        Object.keys(data.cells).forEach(k => { if(k.endsWith("|" + id)) delete data.cells[k]; });
+        saveData(data);
+        renderTable();
+      });
+    });
+  }
+
+  document.getElementById('addPeriodBtn').addEventListener('click', function(){
+    if(!isAdmin()) return;
+    const newId = "p" + (Date.now());
+    const last = data.periods[data.periods.length - 1];
+    data.periods.push({
+      id: newId,
+      label: "Period " + (data.periods.length + 1),
+      start: last ? last.end : "09:00",
+      end: "09:45"
+    });
+    saveData(data);
+    renderTable();
+  });
+
+  // ============ NOTIFICATIONS ============
+  function loadNotifPrefs(){
+    try{
+      const raw = localStorage.getItem(NOTIF_KEY);
+      return raw ? JSON.parse(raw) : {enabled:false, minutes:10, notifiedSlots:{}};
+    }catch(e){ return {enabled:false, minutes:10, notifiedSlots:{}}; }
+  }
+  function saveNotifPrefs(p){ localStorage.setItem(NOTIF_KEY, JSON.stringify(p)); }
+  let notifPrefs = loadNotifPrefs();
+
+  const notifBtn = document.getElementById('notifBtn');
+  const notifOverlay = document.getElementById('notifOverlay');
+
+  function refreshNotifBtn(){
+    notifBtn.textContent = notifPrefs.enabled ? "🔔 Notifications: On" : "🔔 Notifications";
+  }
+  refreshNotifBtn();
+
+  notifBtn.addEventListener('click', function(){
+    if(notifPrefs.enabled){
+      notifPrefs.enabled = false;
+      saveNotifPrefs(notifPrefs);
+      refreshNotifBtn();
+    } else {
+      notifOverlay.classList.add('show');
+    }
+  });
+  document.getElementById('notifModalClose').addEventListener('click', () => notifOverlay.classList.remove('show'));
+  document.getElementById('notifDecline').addEventListener('click', () => notifOverlay.classList.remove('show'));
+
+  document.getElementById('notifAccept').addEventListener('click', function(){
+    const minutes = parseInt(document.getElementById('notifMinutes').value, 10);
+    if(!("Notification" in window)){
+      alert("This browser does not support notifications.");
+      notifOverlay.classList.remove('show');
+      return;
+    }
+    Notification.requestPermission().then(function(permission){
+      if(permission === "granted"){
+        notifPrefs.enabled = true;
+        notifPrefs.minutes = minutes;
+        notifPrefs.notifiedSlots = {};
+        saveNotifPrefs(notifPrefs);
+        new Notification("Timetable notifications enabled", {
+          body: "You'll be notified " + minutes + " minutes before each lesson, and whenever the timetable changes."
+        });
+      } else {
+        notifPrefs.enabled = false;
+        saveNotifPrefs(notifPrefs);
+        alert("Notifications permission was not granted.");
+      }
+      refreshNotifBtn();
+      notifOverlay.classList.remove('show');
+    });
+  });
+
+  function maybeNotifyUpdate(newData){
+    if(!notifPrefs.enabled) return;
+    if(!("Notification" in window) || Notification.permission !== "granted") return;
+    const lastSeen = parseInt(localStorage.getItem(SEEN_VERSION_KEY) || "0", 10);
+    if(newData.version > lastSeen){
+      localStorage.setItem(SEEN_VERSION_KEY, String(newData.version));
+      // avoid notifying about our own edit refresh loop causing a double alert on first load
+      if(lastSeen !== 0){
+        new Notification("Timetable updated", {
+          body: "The schedule has just been changed. Open the app to see what's new."
+        });
+      } else {
+        localStorage.setItem(SEEN_VERSION_KEY, String(newData.version));
+      }
+    }
+  }
+
+  // periodically check for upcoming lessons (works while browser is open, any tab)
+  function checkUpcomingLessons(){
+    if(!notifPrefs.enabled) return;
+    if(!("Notification" in window) || Notification.permission !== "granted") return;
+
+    const now = new Date();
+    const dayOrder = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+    const todayName = dayOrder[now.getDay()];
+    if(!data.days.includes(todayName)) return;
+
+    for(const p of data.periods){
+      const key = cellKey(todayName, p.id);
+      const cell = data.cells[key];
+      if(!cell || !cell.subject) continue;
+
+      const [sh, sm] = p.start.split(':').map(Number);
+      const startDate = new Date(now);
+      startDate.setHours(sh, sm, 0, 0);
+      const diffMinutes = (startDate.getTime() - now.getTime()) / 60000;
+
+      const slotId = todayName + "_" + p.id;
+      if(diffMinutes > 0 && diffMinutes <= notifPrefs.minutes && !notifPrefs.notifiedSlots[slotId]){
+        new Notification("Upcoming: " + cell.subject, {
+          body: `Starts at ${p.start}` + (cell.room ? ` in ${cell.room}` : '') + (cell.teacher ? ` with ${cell.teacher}` : '')
+        });
+        notifPrefs.notifiedSlots[slotId] = true;
+        saveNotifPrefs(notifPrefs);
+      }
+    }
+
+    // reset notified slots at midnight rollover
+    const todayKey = now.toDateString();
+    if(notifPrefs._lastResetDay !== todayKey){
+      notifPrefs.notifiedSlots = {};
+      notifPrefs._lastResetDay = todayKey;
+      saveNotifPrefs(notifPrefs);
+    }
+  }
+
+  setInterval(function(){
+    checkUpcomingLessons();
+    renderNextLesson();
+    // re-render to update the "now" highlight without losing scroll too often
+    const admin = isAdmin();
+    document.querySelectorAll('.cell').forEach(td => td.classList.remove('now'));
+    const {day, periodId} = currentDayPeriod();
+    if(periodId){
+      const el = document.querySelector(`.cell[data-day="${day}"][data-period="${periodId}"]`);
+      if(el) el.classList.add('now');
+    }
+  }, 30000);
+
+  // react to edits made in another tab (e.g. admin editing while viewer has page open)
+  window.addEventListener('storage', function(e){
+    if(e.key === DATA_KEY){
+      data = loadData();
+      renderTable();
+      renderUpdatedLine();
+      maybeNotifyUpdate(data);
+    }
+    if(e.key === AUTH_KEY){
+      refreshAuthUI();
+      renderTable();
+    }
+  });
+
+  // ============ INIT ============
+  refreshAuthUI();
+  renderTable();
+  renderUpdatedLine();
+  if(!localStorage.getItem(SEEN_VERSION_KEY)){
+    localStorage.setItem(SEEN_VERSION_KEY, String(data.version));
+  }
+
+})();
+</script>
+
+</body>
+</html>
